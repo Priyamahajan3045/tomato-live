@@ -29,7 +29,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class LiveCheck {
     static final String BASE = System.getenv().getOrDefault("BASE_URL", "http://localhost:8080");
     static final String SECRET = System.getenv().getOrDefault("WEBHOOK_SECRET", "whsec_aiopen_r2_test");
-    static final HttpClient http = HttpClient.newHttpClient();
+    static final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
     static final ObjectMapper json = new ObjectMapper();
     static int failed = 0;
 
