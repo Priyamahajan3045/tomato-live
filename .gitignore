@@ -1,5 +1,6 @@
 target/
 out/
-.env
 .idea/
 *.iml
+.env
+*.log

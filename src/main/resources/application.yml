@@ -4,3 +4,27 @@ server:
 springdoc:
   swagger-ui:
     path: /docs
+
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/tomato?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&rewriteBatchedStatements=true}
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: ${DB_POOL:20}
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+
+app:
+  jwt-secret: ${JWT_SECRET:}
+  eval-enabled: ${EVAL_ENABLED:false}
+  admin-email: ${ADMIN_EMAIL:}
+  admin-password: ${ADMIN_PASSWORD:}
+  # The contest's public test secret. Set WEBHOOK_SECRET to a private value in real use.
+  webhook-secret: ${WEBHOOK_SECRET:whsec_aiopen_r2_test}
+  dispatch-workers: ${DISPATCH_WORKERS:4}
+  dispatch-radius-km: ${DISPATCH_RADIUS_KM:5}
+  offer-seconds: ${OFFER_SECONDS:30}
+  # Optional: any OpenAI-compatible chat API that supports tools. Without it, simple rules pick the tool.
+  llm-url: ${LLM_URL:}
+  llm-key: ${LLM_API_KEY:}
+  llm-model: ${LLM_MODEL:}

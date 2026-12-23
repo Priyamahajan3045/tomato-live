@@ -1,0 +1,4 @@
+ALTER TABLE orders
+  ADD COLUMN request_hash CHAR(64) NOT NULL DEFAULT '',
+  ADD COLUMN paid_at DATETIME(3),
+  ADD COLUMN cancelled_at DATETIME(3);
