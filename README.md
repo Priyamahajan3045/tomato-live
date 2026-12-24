@@ -2,33 +2,46 @@
 
 Backend for food delivery: orders, payments, rider dispatch and live tracking.
 
-Java 21, Spring Boot 3.5, MySQL 8. API docs are at `/docs`.
+Java 21, Spring Boot 3.5, MySQL 8.
 
-## How it works
+- **Live:** https://tomato-live-production-b226f708.up.railway.app
+- **API docs:** https://tomato-live-production-b226f708.up.railway.app/docs
+- **Design, data model and trade-offs:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
-```
-HTTP API ──► orders, payments ──► MySQL ◄── dispatch workers (background threads)
-                                    ▲              │ offer to nearest rider
-rider pings ──► in-memory grid ─────┘ (batched)    ▼
-                     └──────────► tracking hub ──► SSE stream to the customer
-```
+## Feature status
 
-It is one deployable with separate modules:
-
-| Package | Job |
+| Feature | Status |
 |---|---|
-| `auth` | JWT login, roles, rate limits |
-| `order` | Order state machine, idempotent creation |
-| `payment` | Signed webhook |
-| `rider` | Location pings, nearest-rider search |
-| `dispatch` | Queue worker, offers, accepting |
-| `tracking` | SSE stream, ETA, delay reasons |
-| `support` | AI support |
-| `eval` | Test hook, only with `EVAL_ENABLED=true` |
+| M1 Auth and roles, validation, one error format | Done |
+| M2 Order state machine, idempotent creation | Done |
+| M3 Rider locations, offline after 60 seconds | Done, in memory with batched saves to MySQL |
+| M4 Dispatch with 30-second offers | Done |
+| M5 Live tracking (SSE) with ETA | Done. The ETA does not use live traffic |
+| M6 Signed, idempotent payment webhook | Done |
+| M7 AI support and delay reasons | Done |
+| G1 Dispatch race tests | Done (`DispatchRaceTest`) |
+| G2 Simulator | Done (`Simulator`) |
+| Bonus: rate limiting | Done on orders, pings and support |
+| Bonus: batching two orders on one route, surge-aware assignment | Not built |
+| Frontend | Not built (optional) |
+
+## Test logins
+
+These accounts are on the live app. The password for all three is `demo-tomato-2026`.
+
+| Role | Email |
+|---|---|
+| Customer | `customer@tomato.demo` |
+| Restaurant | `restaurant@tomato.demo` |
+| Rider | `rider@tomato.demo` |
+
+Call `POST /api/auth/login`, copy the `token`, and use it under **Authorize** on `/docs`. `POST /api/eval/actors` also
+creates any number of test users with tokens. The admin account is set with environment variables and is not published.
 
 ## Run it
 
-You need Java 21, Maven and MySQL 8.0.16 or newer. The database and tables are created on first start.
+You need Java 21, Maven and MySQL 8.0.16 or newer. The database and tables are created on first start. All settings are
+listed in [.env.example](.env.example). The app reads them as environment variables; it does not load a `.env` file.
 
 ```
 DB_PASSWORD=your_password EVAL_ENABLED=true mvn spring-boot:run
@@ -91,35 +104,3 @@ Each SSE message is JSON with `status`, `rider` (`lat`, `lng`, `online`), `eta_s
 The first message is the current state. After that one arrives on every change, on every rider ping, and at least
 every 10 seconds. The stream ends when the order is delivered or cancelled. Browsers cannot set headers on
 `EventSource`, so this endpoint also accepts `?token=`.
-
-## Design decisions
-
-**No double assignment.** Every change locks the order row first and the rider row second, always in that order. While
-holding both, `accept` checks the offer, the order and the rider's capacity again. MySQL also refuses a second live
-offer for an order (unique index `one_live_offer`) and an `active_count` above capacity (CHECK), so even a bug in the
-code cannot break the rule.
-
-**Accepting after the timeout.** The expiry time is compared with the database clock at the moment of accepting, after
-taking the locks. A late accept gets 409 `OFFER_EXPIRED`, even if the worker has not moved the order on yet.
-
-**The queue.** `dispatch_jobs` is a MySQL table. The job is written in the same transaction that makes the order READY,
-so an order cannot be READY without a job. Workers take jobs with `FOR UPDATE SKIP LOCKED`, so they never take the
-same one, and a job survives a crash. An order that finds no rider in 15 minutes leaves the queue and shows up in
-`/api/ops/delays` as `NO_RIDER_AVAILABLE`.
-
-**Location writes.** A ping changes only memory: a grid of about 1 km cells. Every 2 seconds the riders that moved are
-saved to MySQL in one batch. A nearest-rider search reads only the cells near the restaurant. Riders silent for 60
-seconds are offline and get no offers.
-
-**Payments.** The HMAC is checked on the raw body in constant time, and signatures older than 5 minutes are rejected.
-The event id is a primary key, so a repeated event changes nothing. The amount must match the order total.
-
-**AI support.** The model only chooses a tool. The tool reads the order from the database, and the answer is built from
-that result, so the model cannot invent a status. If no model is configured or it fails, keyword rules choose the tool.
-
-## Known limits
-
-- Rider positions, tracking streams and rate limits live in memory, so run one instance. To scale out, move positions to
-  Redis GEO and send tracking updates through Redis pub/sub; dispatch already works with several instances.
-- There is no menu: item prices come from the request. A real shop would look them up.
-- ETA uses straight-line distance, a road factor and an average speed, not live traffic.
