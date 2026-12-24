@@ -104,3 +104,10 @@ Each SSE message is JSON with `status`, `rider` (`lat`, `lng`, `online`), `eta_s
 The first message is the current state. After that one arrives on every change, on every rider ping, and at least
 every 10 seconds. The stream ends when the order is delivered or cancelled. Browsers cannot set headers on
 `EventSource`, so this endpoint also accepts `?token=`.
+
+
+## AI usage log
+
+- **My part:** I set up the project, chose the database and hosting, integrated and ran every step, fixed setup problems, tested it with 100 riders and 300 orders, and deployed it on Railway.
+- **AI assistant:** used for writing code, tests and documentation, one step at a time.
+- **In the product:** the support API uses a language model to understand the question. The answer always comes from the database.
